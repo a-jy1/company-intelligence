@@ -125,8 +125,6 @@ class RevenueBandPredictor:
             val = item["value"]
             if feat == "employee_count" or feat == "employee_count_log":
                 reasons.append(f"Employee scale signal: {val}.")
-            elif feat == "followers_count" or feat == "followers_count_log":
-                reasons.append(f"Social reach (followers) signal: {val}.")
             elif feat.startswith("funding"):
                 reasons.append(f"Funding signal ({feat}): {val}.")
             elif feat == "tech_stack_count":

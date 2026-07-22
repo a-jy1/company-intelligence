@@ -25,9 +25,10 @@ Supports multi-CSV ingest, cleaning, feature engineering, training, evaluation, 
 ### Revenue bands
 
 ```
-<1M | 1-5M | 5-10M | 10-25M | 25-50M | 50-100M | 100M+
+$0 - 1M | $1 - 10M | $10 - 50M | $50 - 100M | $100 - 250M | $250 - 500M | $500M - 1B | > $1B
 ```
 
+These match `revenue` / `estimated_revenue_band` in `train/companyRecord.csv`.
 ---
 
 ## How It Works (Graph View)

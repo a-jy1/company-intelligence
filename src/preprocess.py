@@ -102,10 +102,7 @@ def _deduplicate(df: pd.DataFrame) -> pd.DataFrame:
 def ensure_revenue_band(df: pd.DataFrame) -> pd.DataFrame:
     """Ensure the target revenue_band column exists, derived from revenue if needed."""
     if config.TARGET_COLUMN in df.columns:
-        # Normalize existing labels
-        df[config.TARGET_COLUMN] = df[config.TARGET_COLUMN].map(
-            lambda x: x.strip() if isinstance(x, str) else revenue_to_band(x)
-        )
+        df[config.TARGET_COLUMN] = df[config.TARGET_COLUMN].map(revenue_to_band)
     elif config.RAW_REVENUE_COLUMN in df.columns:
         df[config.TARGET_COLUMN] = df[config.RAW_REVENUE_COLUMN].map(revenue_to_band)
         logger.data(f"Derived '{config.TARGET_COLUMN}' from '{config.RAW_REVENUE_COLUMN}'")

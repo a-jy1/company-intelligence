@@ -138,11 +138,8 @@ def build_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str], list[str]
             out[col] = np.nan
 
     out["employee_count_log"] = np.log1p(out["employee_count"].fillna(0).clip(lower=0))
-    out["followers_count_log"] = np.log1p(out["followers_count"].fillna(0).clip(lower=0))
     out["job_openings_filled"] = out["job_openings"].fillna(0).clip(lower=0)
-    out["followers_per_employee"] = (
-        out["followers_count"].fillna(0) / out["employee_count"].fillna(0).clip(lower=1)
-    )
+    # followers_count intentionally excluded from revenue prediction features
 
     # --- Funding ---
     if "funding" in df.columns:

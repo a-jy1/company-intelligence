@@ -30,7 +30,7 @@ for _dir in (INPUT_DIR, OUTPUT_DIR, OUTPUT_JSON_DIR, OUTPUT_CSV_DIR, MODELS_DIR,
 # Model identity
 # ---------------------------------------------------------------------------
 MODEL_NAME: str = os.getenv("MODEL_NAME", "revenue-band")
-MODEL_VERSION: str = os.getenv("MODEL_VERSION", "v1")
+MODEL_VERSION: str = os.getenv("MODEL_VERSION", "v2")
 MODEL_BACKEND: str = os.getenv("MODEL_BACKEND", "catboost")  # catboost | lightgbm | xgboost
 MODEL_FILENAME: str = f"{MODEL_NAME}-{MODEL_VERSION}.cbm"
 MODEL_PATH: Path = MODELS_DIR / MODEL_FILENAME
@@ -43,24 +43,27 @@ LABEL_ENCODER_PATH: Path = MODELS_DIR / f"{MODEL_NAME}-{MODEL_VERSION}.labels.jo
 TARGET_COLUMN: str = "revenue_band"
 RAW_REVENUE_COLUMN: str = "revenue"
 
+# Labels match train/companyRecord.csv revenue / estimated_revenue_band
 REVENUE_BANDS: list[str] = [
-    "<1M",
-    "1-5M",
-    "5-10M",
-    "10-25M",
-    "25-50M",
-    "50-100M",
-    "100M+",
+    "$0 - 1M",
+    "$1 - 10M",
+    "$10 - 50M",
+    "$50 - 100M",
+    "$100 - 250M",
+    "$250 - 500M",
+    "$500M - 1B",
+    "> $1B",
 ]
 
 REVENUE_BAND_THRESHOLDS: list[tuple[float, float | None, str]] = [
-    (0, 1_000_000, "<1M"),
-    (1_000_000, 5_000_000, "1-5M"),
-    (5_000_000, 10_000_000, "5-10M"),
-    (10_000_000, 25_000_000, "10-25M"),
-    (25_000_000, 50_000_000, "25-50M"),
-    (50_000_000, 100_000_000, "50-100M"),
-    (100_000_000, None, "100M+"),
+    (0, 1_000_000, "$0 - 1M"),
+    (1_000_000, 10_000_000, "$1 - 10M"),
+    (10_000_000, 50_000_000, "$10 - 50M"),
+    (50_000_000, 100_000_000, "$50 - 100M"),
+    (100_000_000, 250_000_000, "$100 - 250M"),
+    (250_000_000, 500_000_000, "$250 - 500M"),
+    (500_000_000, 1_000_000_000, "$500M - 1B"),
+    (1_000_000_000, None, "> $1B"),
 ]
 
 # ---------------------------------------------------------------------------
@@ -93,8 +96,12 @@ CATEGORICAL_COLUMNS: list[str] = [
 
 NUMERIC_COLUMNS: list[str] = [
     "employee_count",
-    "followers_count",
     "job_openings",
+]
+
+# Excluded from revenue prediction (kept in CSV for display only)
+EXCLUDED_FEATURE_COLUMNS: list[str] = [
+    "followers_count",
 ]
 
 ID_COLUMNS: list[str] = [
@@ -110,7 +117,10 @@ ID_COLUMNS: list[str] = [
 # Training hyperparameters
 # ---------------------------------------------------------------------------
 RANDOM_SEED: int = int(os.getenv("RANDOM_SEED", "42"))
-TEST_SIZE: float = float(os.getenv("TEST_SIZE", "0.2"))
+# Holdout fractions of the full labeled set (must sum with train to 1.0)
+TEST_SIZE: float = float(os.getenv("TEST_SIZE", "0.2"))  # 20% — early stopping / tune
+EVAL_SIZE: float = float(os.getenv("EVAL_SIZE", "0.1"))  # 10% — final holdout
+# Train = 1 - TEST_SIZE - EVAL_SIZE → 70%
 CV_FOLDS: int = int(os.getenv("CV_FOLDS", "3"))
 
 CATBOOST_PARAMS: dict[str, Any] = {

@@ -188,14 +188,15 @@ def parse_numeric(value: Any) -> float | None:
     if not text or text in {"NAN", "NONE", "NULL", "N/A", "-"}:
         return None
     multipliers = {"K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
-    match = re.match(r"^([<>~]?)(-?\d+(?:\.\d+)?)\s*([KMB])?$", text)
+    # "> 1B", "~500M", "1.2M"
+    match = re.match(r"^([<>~]?)\s*(-?\d+(?:\.\d+)?)\s*([KMB])?$", text)
     if match:
         num = float(match.group(2))
         suffix = match.group(3)
         if suffix:
             num *= multipliers[suffix]
         return num
-    # Range like 1-5M → midpoint
+    # Range like "1 - 10M", "500M - 1B", "10-50M" → midpoint
     range_match = re.match(
         r"^(\d+(?:\.\d+)?)\s*([KMB])?\s*[-–]\s*(\d+(?:\.\d+)?)\s*([KMB])?$",
         text,
@@ -218,10 +219,41 @@ def parse_numeric(value: Any) -> float | None:
         return None
 
 
+def normalize_revenue_band_label(value: Any) -> str | None:
+    """Normalize known slab strings to canonical REVENUE_BANDS labels."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if text in config.REVENUE_BANDS:
+        return text
+    # Tolerate minor spacing / missing $
+    compact = re.sub(r"\s+", " ", text.replace("$", "").strip())
+    aliases = {
+        "0 - 1M": "$0 - 1M",
+        "0-1M": "$0 - 1M",
+        "1 - 10M": "$1 - 10M",
+        "1-10M": "$1 - 10M",
+        "10 - 50M": "$10 - 50M",
+        "10-50M": "$10 - 50M",
+        "50 - 100M": "$50 - 100M",
+        "50-100M": "$50 - 100M",
+        "100 - 250M": "$100 - 250M",
+        "100-250M": "$100 - 250M",
+        "250 - 500M": "$250 - 500M",
+        "250-500M": "$250 - 500M",
+        "500M - 1B": "$500M - 1B",
+        "500M-1B": "$500M - 1B",
+        "> 1B": "> $1B",
+        ">1B": "> $1B",
+    }
+    return aliases.get(compact)
+
+
 def revenue_to_band(value: Any) -> str | None:
-    """Map a raw revenue value to a discrete revenue band label."""
-    if isinstance(value, str) and value.strip() in config.REVENUE_BANDS:
-        return value.strip()
+    """Map a raw revenue value / slab string to a discrete revenue band label."""
+    direct = normalize_revenue_band_label(value)
+    if direct:
+        return direct
     amount = parse_numeric(value)
     if amount is None or amount < 0:
         return None

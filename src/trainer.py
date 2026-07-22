@@ -204,27 +204,51 @@ def train_model(
     run_cv: bool = True,
 ) -> dict[str, Any]:
     """
-    Full training orchestration.
+    Full training orchestration with 70% train / 20% test / 10% eval.
+
+    - Train: fit model
+    - Test: early-stopping / validation during fit
+    - Eval: final holdout metrics (touched once)
 
     Returns a package dict with model backend, label encoder, metrics, metadata.
     """
-    logger.train(f"Preparing train/test split (test_size={config.TEST_SIZE})")
+    train_frac = 1.0 - config.TEST_SIZE - config.EVAL_SIZE
+    if train_frac <= 0:
+        raise ValueError("TEST_SIZE + EVAL_SIZE must be < 1.0")
+
+    logger.train(
+        f"Preparing 70/20/10 split "
+        f"(train={train_frac:.0%} test={config.TEST_SIZE:.0%} eval={config.EVAL_SIZE:.0%})"
+    )
     encoder = LabelEncoder()
     y = encoder.fit_transform(labels.astype(str))
 
-    x_train, x_test, y_train, y_test = train_test_split(
+    # First peel off the 10% evaluation holdout
+    x_rest, x_eval, y_rest, y_eval = train_test_split(
         feature_matrix,
         y,
-        test_size=config.TEST_SIZE,
+        test_size=config.EVAL_SIZE,
         random_state=config.RANDOM_SEED,
         stratify=y,
     )
-    logger.data(f"Train={len(x_train)} | Test={len(x_test)} | Classes={list(encoder.classes_)}")
+    # From remaining 90%, take 20% of full ≈ 22.2% of rest as test → 70% train
+    relative_test = config.TEST_SIZE / (1.0 - config.EVAL_SIZE)
+    x_train, x_test, y_train, y_test = train_test_split(
+        x_rest,
+        y_rest,
+        test_size=relative_test,
+        random_state=config.RANDOM_SEED,
+        stratify=y_rest,
+    )
+    logger.data(
+        f"Train={len(x_train)} | Test={len(x_test)} | Eval={len(x_eval)} | "
+        f"Classes={list(encoder.classes_)}"
+    )
 
     cv_metrics: dict[str, float] = {}
-    if run_cv and len(np.unique(y)) >= 2 and len(feature_matrix) >= config.CV_FOLDS * 2:
+    if run_cv and len(np.unique(y_train)) >= 2 and len(x_train) >= config.CV_FOLDS * 2:
         try:
-            cv_metrics = cross_validate(feature_matrix, y, cat_features)
+            cv_metrics = cross_validate(x_train, y_train, cat_features)
         except ValueError as exc:
             logger.warning(f"CV skipped: {exc}")
 
@@ -233,13 +257,22 @@ def train_model(
 
     from src.evaluate import evaluate_model
 
+    # Primary metrics on untouched eval holdout
     eval_metrics = evaluate_model(
         backend,
-        x_test,
-        y_test,
+        x_eval,
+        y_eval,
         class_names=list(encoder.classes_),
         feature_names=list(feature_matrix.columns),
     )
+    eval_metrics["split"] = {
+        "train": int(len(x_train)),
+        "test": int(len(x_test)),
+        "eval": int(len(x_eval)),
+        "train_frac": train_frac,
+        "test_frac": config.TEST_SIZE,
+        "eval_frac": config.EVAL_SIZE,
+    }
     eval_metrics.update(cv_metrics)
 
     package = {
