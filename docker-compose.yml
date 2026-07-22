@@ -1,0 +1,57 @@
+services:
+  api:
+    build: .
+    container_name: company-intel-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./data:/app/data
+    environment:
+      - MODEL_NAME=revenue-band
+      - MODEL_VERSION=v1
+      - LOG_LEVEL=INFO
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+    command: uvicorn api.app:app --host 0.0.0.0 --port 8000
+    depends_on:
+      train:
+        condition: service_completed_successfully
+
+  train:
+    build: .
+    container_name: company-intel-train
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./models:/app/models
+      - ./logs:/app/logs
+      - ./data:/app/data
+    environment:
+      - MODEL_NAME=revenue-band
+      - MODEL_VERSION=v1
+      - LOG_LEVEL=INFO
+      - CB_ITERATIONS=200
+    command: python train.py --no-cv
+    profiles: []
+
+  predict:
+    build: .
+    container_name: company-intel-predict
+    volumes:
+      - ./input:/app/input
+      - ./output:/app/output
+      - ./models:/app/models
+      - ./logs:/app/logs
+    environment:
+      - MODEL_NAME=revenue-band
+      - MODEL_VERSION=v1
+      - LOG_LEVEL=INFO
+    command: python predict.py
+    profiles: ["predict"]
+    depends_on:
+      train:
+        condition: service_completed_successfully

@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+.env
+
+# ML artifacts (keep folder structure)
+models/*.cbm
+models/*.joblib
+models/*.meta.json
+!models/.gitkeep
+output/json/*.json
+output/csv/*.csv
+!output/json/.gitkeep
+!output/csv/.gitkeep
+data/*
+!data/.gitkeep
+logs/*.log
+logs/*.json
+logs/*.png
+!logs/.gitkeep
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+.ipynb_checkpoints/
+
+# MLflow
+mlruns/
+mlartifacts/
+
+# Docker
+*.egg-info/
+dist/
+build/
